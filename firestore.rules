@@ -1,0 +1,560 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers (Phase 3)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string && (
+          request.auth.token.email.lower() == 'a.simports373@gmail.com' ||
+          request.auth.token.email.lower() == 'alextuber75@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || data[key] is number;
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalMap(data, key) {
+      return !(key in data) || data[key] is map;
+    }
+
+    function isOptionalStringArray(data, key, maxItems, maxItemLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= maxItemLen))
+      );
+    }
+
+    function isImmutableTimestampsOnCreate(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function isValidTimestampsOnUpdate() {
+      return incoming().createdAt == existing().createdAt &&
+             incoming().updatedAt == request.time;
+    }
+
+    function isImmutableOwnerOnUpdate() {
+      return incoming().ownerId == existing().ownerId &&
+             incoming().id == existing().id;
+    }
+
+    // =========================================================================
+    // Entity Validation Helpers (Eight Pillars — Blueprint Sync)
+    // =========================================================================
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+             data.uid == userId &&
+             isValidId(data.uid) &&
+             isBoundedString(data.displayName, 1, 120) &&
+             data.role in ['admin', 'operator'];
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['email', 'updatedAt']) &&
+             data.keys().hasOnly(['email', 'phone', 'updatedAt']) &&
+             isBoundedString(data.email, 3, 200) &&
+             isOptionalBoundedString(data, 'phone', 40) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidCompany(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'currency', 'timezone', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'name', 'cnpj', 'phone', 'address', 'logoUrl', 'currency', 'timezone', 'initialized', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.name, 1, 150) &&
+             isBoundedString(data.currency, 1, 10) &&
+             isBoundedString(data.timezone, 1, 60) &&
+             isOptionalBoundedString(data, 'cnpj', 30) &&
+             isOptionalBoundedString(data, 'phone', 40) &&
+             isOptionalBoundedString(data, 'address', 300) &&
+             isOptionalBoundedString(data, 'logoUrl', 400000) &&
+             isOptionalBool(data, 'initialized');
+    }
+
+    function isValidProduct(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'sku', 'category', 'brand', 'unitCost', 'salePrice', 'stockQty', 'minStock', 'unit', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'name', 'sku', 'barcode', 'category', 'brand', 'description', 'imageUrl', 'supplierId', 'supplierName', 'unitCost', 'salePrice', 'stockQty', 'minStock', 'unit', 'status', 'published', 'publicName', 'publicDescription', 'publicImages', 'promoPrice', 'promoBadge', 'promoBadgeColor', 'promoBadgeStyle', 'availability', 'featured', 'isNew', 'isOffer', 'isBestSeller', 'displayOrder', 'scheduledPublishAt', 'showOnHome', 'showInCategory', 'showInOffers', 'showInNewArrivals', 'showInFeatured', 'colors', 'sizes', 'brands', 'models', 'pairCount', 'priceNote', 'stockInformed', 'useBrandColorImages', 'brandColorImages', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.name, 1, 180) &&
+             isBoundedString(data.sku, 1, 80) &&
+             isOptionalBoundedString(data, 'barcode', 80) &&
+             isBoundedString(data.category, 1, 80) &&
+             isBoundedString(data.brand, 1, 80) &&
+             isOptionalBoundedString(data, 'description', 1000) &&
+             isOptionalBoundedString(data, 'imageUrl', 400000) &&
+             isOptionalBoundedString(data, 'supplierId', 128) &&
+             isOptionalBoundedString(data, 'supplierName', 150) &&
+             data.unitCost is number && data.unitCost >= 0 &&
+             data.salePrice is number && data.salePrice >= 0 &&
+             data.stockQty is number &&
+             data.minStock is number && data.minStock >= 0 &&
+             isBoundedString(data.unit, 1, 20) &&
+             data.status in ['ativo', 'inativo'] &&
+             isOptionalBool(data, 'published') &&
+             isOptionalBoundedString(data, 'publicName', 180) &&
+             isOptionalBoundedString(data, 'publicDescription', 1000) &&
+             isOptionalStringArray(data, 'publicImages', 30, 400000) &&
+             isOptionalNumber(data, 'promoPrice') &&
+             (!('promoPrice' in data) || data.promoPrice >= 0) &&
+             isOptionalBoundedString(data, 'promoBadge', 60) &&
+             isOptionalBoundedString(data, 'promoBadgeColor', 30) &&
+             (!('promoBadgeStyle' in data) || data.promoBadgeStyle in ['solido', 'contorno', 'suave']) &&
+             (!('availability' in data) || data.availability in ['disponivel', 'sob_encomenda', 'indisponivel']) &&
+             isOptionalBool(data, 'featured') &&
+             isOptionalBool(data, 'isNew') &&
+             isOptionalBool(data, 'isOffer') &&
+             isOptionalBool(data, 'isBestSeller') &&
+             isOptionalNumber(data, 'displayOrder') &&
+             isOptionalBoundedString(data, 'scheduledPublishAt', 40) &&
+             isOptionalBool(data, 'showOnHome') &&
+             isOptionalBool(data, 'showInCategory') &&
+             isOptionalBool(data, 'showInOffers') &&
+             isOptionalBool(data, 'showInNewArrivals') &&
+             isOptionalBool(data, 'showInFeatured') &&
+             isOptionalStringArray(data, 'colors', 30, 60) &&
+             isOptionalStringArray(data, 'sizes', 30, 60) &&
+             isOptionalStringArray(data, 'brands', 30, 60) &&
+             isOptionalStringArray(data, 'models', 30, 60) &&
+             isOptionalNumber(data, 'pairCount') &&
+             isOptionalBoundedString(data, 'priceNote', 120) &&
+             isOptionalBool(data, 'stockInformed') &&
+             isOptionalBool(data, 'useBrandColorImages') &&
+             isOptionalMap(data, 'brandColorImages');
+    }
+
+    function isValidPublicCatalogItem(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'tipo', 'publicado', 'nomeComercial', 'precoVenda', 'disponibilidade', 'categoria', 'destaque', 'sku', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'tipo', 'publicado', 'nomeComercial', 'descricaoComercial', 'imagem', 'imagens', 'precoVenda', 'precoPromocional', 'etiqueta', 'etiquetaCor', 'etiquetaEstilo', 'disponibilidade', 'categoria', 'marca', 'destaque', 'novidade', 'oferta', 'maisVendido', 'exibirNaHome', 'exibirNaCategoria', 'exibirEmOfertas', 'exibirEmNovidades', 'exibirEmDestaques', 'ordem', 'linkCompra', 'componentesResumo', 'dataInicio', 'dataFim', 'agendadoPara', 'sku', 'cores', 'tamanhos', 'marcas', 'modelos', 'pairCount', 'priceNote', 'usarFotosPorMarcaCor', 'brandColorImages', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             data.tipo in ['produto', 'kit'] &&
+             data.publicado is bool &&
+             isBoundedString(data.nomeComercial, 1, 180) &&
+             isOptionalBoundedString(data, 'descricaoComercial', 1000) &&
+             isOptionalBoundedString(data, 'imagem', 400000) &&
+             isOptionalStringArray(data, 'imagens', 30, 400000) &&
+             data.precoVenda is number && data.precoVenda >= 0 &&
+             isOptionalNumber(data, 'precoPromocional') &&
+             (!('precoPromocional' in data) || data.precoPromocional >= 0) &&
+             isOptionalBoundedString(data, 'etiqueta', 60) &&
+             isOptionalBoundedString(data, 'etiquetaCor', 30) &&
+             (!('etiquetaEstilo' in data) || data.etiquetaEstilo in ['solido', 'contorno', 'suave']) &&
+             data.disponibilidade in ['disponivel', 'sob_encomenda', 'indisponivel'] &&
+             isBoundedString(data.categoria, 1, 80) &&
+             isOptionalBoundedString(data, 'marca', 80) &&
+             data.destaque is bool &&
+             isOptionalBool(data, 'novidade') &&
+             isOptionalBool(data, 'oferta') &&
+             isOptionalBool(data, 'maisVendido') &&
+             isOptionalBool(data, 'exibirNaHome') &&
+             isOptionalBool(data, 'exibirNaCategoria') &&
+             isOptionalBool(data, 'exibirEmOfertas') &&
+             isOptionalBool(data, 'exibirEmNovidades') &&
+             isOptionalBool(data, 'exibirEmDestaques') &&
+             isOptionalNumber(data, 'ordem') &&
+             isOptionalBoundedString(data, 'linkCompra', 500) &&
+             isOptionalStringArray(data, 'componentesResumo', 20, 120) &&
+             isOptionalBoundedString(data, 'dataInicio', 30) &&
+             isOptionalBoundedString(data, 'dataFim', 30) &&
+             isOptionalBoundedString(data, 'agendadoPara', 40) &&
+             isBoundedString(data.sku, 1, 80) &&
+             isOptionalStringArray(data, 'cores', 30, 60) &&
+             isOptionalStringArray(data, 'tamanhos', 30, 60) &&
+             isOptionalStringArray(data, 'marcas', 30, 60) &&
+             isOptionalStringArray(data, 'modelos', 30, 60) &&
+             isOptionalNumber(data, 'pairCount') &&
+             isOptionalBoundedString(data, 'priceNote', 120) &&
+             isOptionalBool(data, 'usarFotosPorMarcaCor') &&
+             isOptionalMap(data, 'brandColorImages');
+    }
+
+    function isValidPublicStoreInfo(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'storeName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'storeName', 'logoUrl', 'whatsappNumber', 'whatsappDisplay', 'instagramUrl', 'facebookUrl', 'deliveryInfo', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.storeName, 1, 150) &&
+             isOptionalBoundedString(data, 'logoUrl', 400000) &&
+             isOptionalBoundedString(data, 'whatsappNumber', 30) &&
+             isOptionalBoundedString(data, 'whatsappDisplay', 40) &&
+             isOptionalBoundedString(data, 'instagramUrl', 300) &&
+             isOptionalBoundedString(data, 'facebookUrl', 300) &&
+             isOptionalBoundedString(data, 'deliveryInfo', 400);
+    }
+
+    function isValidStorefrontDraft(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'publishStatus', 'publishedVersion', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'publishStatus', 'scheduledPublishAt', 'publishedVersion', 'lastPublishedAt', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             data.publishStatus in ['rascunho', 'publicado', 'agendado'] &&
+             isOptionalBoundedString(data, 'scheduledPublishAt', 40) &&
+             data.publishedVersion is number && data.publishedVersion >= 0 &&
+             isOptionalBoundedString(data, 'lastPublishedAt', 40) &&
+             data.hiddenBaseProductIds is list && data.hiddenBaseProductIds.size() <= 100 &&
+             (data.hiddenBaseProductIds.size() == 0 || (data.hiddenBaseProductIds[0] is string && data.hiddenBaseProductIds[0].size() <= 128)) &&
+             data.home is map &&
+             data.texts is map &&
+             data.appearance is map &&
+             data.contacts is map;
+    }
+
+    function isValidPublicStorefront(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'publishedVersion', 'cacheTimestamp', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'banners', 'categories', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'publishedVersion', 'cacheTimestamp', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'banners', 'categories', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             data.publishedVersion is number && data.publishedVersion >= 0 &&
+             data.cacheTimestamp is number && data.cacheTimestamp >= 0 &&
+             data.hiddenBaseProductIds is list && data.hiddenBaseProductIds.size() <= 100 &&
+             (data.hiddenBaseProductIds.size() == 0 || (data.hiddenBaseProductIds[0] is string && data.hiddenBaseProductIds[0].size() <= 128)) &&
+             data.home is map &&
+             data.texts is map &&
+             data.appearance is map &&
+             data.contacts is map &&
+             data.banners is list && data.banners.size() <= 30 &&
+             (data.banners.size() == 0 || data.banners[0] is map) &&
+             data.categories is list && data.categories.size() <= 40 &&
+             (data.categories.size() == 0 || data.categories[0] is map);
+    }
+
+    function isValidStorefrontBanner(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'desktopImage', 'status', 'order', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'title', 'subtitle', 'desktopImage', 'mobileImage', 'buttonText', 'buttonLink', 'startDate', 'endDate', 'status', 'order', 'isPrimary', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.title, 1, 180) &&
+             isOptionalBoundedString(data, 'subtitle', 400) &&
+             isBoundedString(data.desktopImage, 0, 400000) &&
+             isOptionalBoundedString(data, 'mobileImage', 400000) &&
+             isOptionalBoundedString(data, 'buttonText', 80) &&
+             isOptionalBoundedString(data, 'buttonLink', 400) &&
+             isOptionalBoundedString(data, 'startDate', 30) &&
+             isOptionalBoundedString(data, 'endDate', 30) &&
+             data.status in ['ativo', 'inativo', 'agendado', 'expirado'] &&
+             data.order is number &&
+             isOptionalBool(data, 'isPrimary');
+    }
+
+    function isValidStorefrontCategory(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'order', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'imageUrl', 'order', 'active', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.name, 1, 80) &&
+             isOptionalBoundedString(data, 'description', 500) &&
+             isOptionalBoundedString(data, 'imageUrl', 400000) &&
+             data.order is number &&
+             data.active is bool;
+    }
+
+    function isValidStorefrontMedia(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'url', 'mimeType', 'sizeBytes', 'folder', 'source', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'name', 'url', 'storagePath', 'mimeType', 'sizeBytes', 'folder', 'source', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.name, 1, 160) &&
+             isBoundedString(data.url, 1, 500000) &&
+             isOptionalBoundedString(data, 'storagePath', 400) &&
+             isBoundedString(data.mimeType, 1, 80) &&
+             data.sizeBytes is number && data.sizeBytes >= 0 &&
+             data.folder in ['geral', 'produtos', 'banners', 'categorias', 'ofertas'] &&
+             data.source in ['storage', 'inline', 'url', 'catalogo'];
+    }
+
+    function isValidStorefrontRevision(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'adminUid', 'adminEmail', 'actionType', 'summary', 'publishStatus', 'previousSnapshotJson', 'nextSnapshotJson', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'adminUid', 'adminEmail', 'actionType', 'summary', 'publishStatus', 'previousSnapshotJson', 'nextSnapshotJson', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             data.adminUid == request.auth.uid &&
+             isBoundedString(data.adminEmail, 3, 160) &&
+             isBoundedString(data.actionType, 1, 60) &&
+             isBoundedString(data.summary, 1, 500) &&
+             data.publishStatus in ['rascunho', 'publicado', 'agendado', 'restaurado'] &&
+             isBoundedString(data.previousSnapshotJson, 0, 200000) &&
+             isBoundedString(data.nextSnapshotJson, 0, 200000);
+    }
+
+    function isValidKit(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'sku', 'components', 'salePrice', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'name', 'sku', 'components', 'salePrice', 'promoDiscount', 'imageUrl', 'status', 'assembledQty', 'category', 'published', 'publicName', 'publicDescription', 'publicImages', 'promoPrice', 'promoBadge', 'promoBadgeColor', 'promoBadgeStyle', 'availability', 'featured', 'startDate', 'endDate', 'purchaseLink', 'displayOrder', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.name, 1, 180) &&
+             isBoundedString(data.sku, 1, 80) &&
+             data.components is list && data.components.size() >= 1 && data.components.size() <= 20 &&
+             data.components[0] is map &&
+             data.salePrice is number && data.salePrice >= 0 &&
+             isOptionalNumber(data, 'promoDiscount') &&
+             isOptionalBoundedString(data, 'imageUrl', 400000) &&
+             data.status in ['ativo', 'inativo'] &&
+             isOptionalNumber(data, 'assembledQty') &&
+             isOptionalBoundedString(data, 'category', 80) &&
+             isOptionalBool(data, 'published') &&
+             isOptionalBoundedString(data, 'publicName', 180) &&
+             isOptionalBoundedString(data, 'publicDescription', 1000) &&
+             isOptionalStringArray(data, 'publicImages', 10, 400000) &&
+             isOptionalNumber(data, 'promoPrice') &&
+             (!('promoPrice' in data) || data.promoPrice >= 0) &&
+             isOptionalBoundedString(data, 'promoBadge', 60) &&
+             isOptionalBoundedString(data, 'promoBadgeColor', 30) &&
+             (!('promoBadgeStyle' in data) || data.promoBadgeStyle in ['solido', 'contorno', 'suave']) &&
+             (!('availability' in data) || data.availability in ['disponivel', 'sob_encomenda', 'indisponivel']) &&
+             isOptionalBool(data, 'featured') &&
+             isOptionalBoundedString(data, 'startDate', 30) &&
+             isOptionalBoundedString(data, 'endDate', 30) &&
+             isOptionalBoundedString(data, 'purchaseLink', 500) &&
+             isOptionalNumber(data, 'displayOrder');
+    }
+
+    function isValidAuditLog(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'operationType', 'entityType', 'entityId', 'userId', 'description', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'operationType', 'entityType', 'entityId', 'productName', 'quantity', 'amount', 'userId', 'userEmail', 'description', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             isBoundedString(data.operationType, 1, 60) &&
+             isBoundedString(data.entityType, 1, 60) &&
+             isBoundedString(data.entityId, 1, 128) &&
+             isOptionalBoundedString(data, 'productName', 180) &&
+             isOptionalNumber(data, 'quantity') &&
+             isOptionalNumber(data, 'amount') &&
+             data.userId == request.auth.uid &&
+             isOptionalBoundedString(data, 'userEmail', 160) &&
+             isBoundedString(data.description, 1, 600);
+    }
+
+    function isValidSettings(data, docId) {
+      return data.keys().hasAll(['id', 'ownerId', 'reservePercent', 'reinvestPercent', 'workingCapitalGoal', 'defaultMinStock', 'categories', 'paymentMethods', 'salesChannels', 'expenseCategories', 'theme', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'ownerId', 'reservePercent', 'reinvestPercent', 'workingCapitalGoal', 'reserveOptionalGoal', 'defaultMinStock', 'categories', 'paymentMethods', 'salesChannels', 'expenseCategories', 'theme', 'lastBackupAt', 'createdAt', 'updatedAt']) &&
+             data.id == docId &&
+             isValidId(data.id) &&
+             isValidId(data.ownerId) &&
+             data.reservePercent is number && data.reservePercent >= 0 && data.reservePercent <= 100 &&
+             data.reinvestPercent is number && data.reinvestPercent >= 0 && data.reinvestPercent <= 100 &&
+             data.workingCapitalGoal is number && data.workingCapitalGoal >= 0 &&
+             isOptionalNumber(data, 'reserveOptionalGoal') &&
+             data.defaultMinStock is number && data.defaultMinStock >= 0 &&
+             data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 40 && data.categories[0] is string &&
+             data.paymentMethods is list && data.paymentMethods.size() >= 1 && data.paymentMethods.size() <= 30 && data.paymentMethods[0] is string &&
+             data.salesChannels is list && data.salesChannels.size() >= 1 && data.salesChannels.size() <= 30 && data.salesChannels[0] is string &&
+             data.expenseCategories is list && data.expenseCategories.size() >= 1 && data.expenseCategories.size() <= 40 && data.expenseCategories[0] is string &&
+             data.theme in ['dark', 'light'] &&
+             isOptionalBoundedString(data, 'lastBackupAt', 60);
+    }
+
+    // =========================================================================
+    // Public Storefront Collections (Zero Internal/Cost/Stock/Supplier Data)
+    // =========================================================================
+    match /public_catalog/{itemId} {
+      allow get: if isValidId(itemId) && ((resource != null && existing().publicado == true) || isAdmin());
+      allow list: if existing().publicado == true || isBootstrappedAdmin();
+      allow create: if isValidId(itemId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidPublicCatalogItem(incoming(), itemId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(itemId) && isAdmin() && isValidPublicCatalogItem(incoming(), itemId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['tipo', 'publicado', 'nomeComercial', 'descricaoComercial', 'imagem', 'imagens', 'precoVenda', 'precoPromocional', 'etiqueta', 'etiquetaCor', 'etiquetaEstilo', 'disponibilidade', 'categoria', 'marca', 'destaque', 'novidade', 'oferta', 'maisVendido', 'exibirNaHome', 'exibirNaCategoria', 'exibirEmOfertas', 'exibirEmNovidades', 'exibirEmDestaques', 'ordem', 'linkCompra', 'componentesResumo', 'dataInicio', 'dataFim', 'agendadoPara', 'sku', 'cores', 'tamanhos', 'marcas', 'modelos', 'pairCount', 'priceNote', 'usarFotosPorMarcaCor', 'brandColorImages', 'updatedAt']);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    match /public_store_info/{infoId} {
+      allow get: if isValidId(infoId);
+      allow create: if isValidId(infoId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidPublicStoreInfo(incoming(), infoId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(infoId) && isAdmin() && isValidPublicStoreInfo(incoming(), infoId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'logoUrl', 'whatsappNumber', 'whatsappDisplay', 'instagramUrl', 'facebookUrl', 'deliveryInfo', 'updatedAt']);
+      allow delete: if isValidId(infoId) && isAdmin();
+    }
+
+    match /public_storefront/{docId} {
+      allow get: if isValidId(docId);
+      allow create: if isValidId(docId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidPublicStorefront(incoming(), docId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(docId) && isAdmin() && isValidPublicStorefront(incoming(), docId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['publishedVersion', 'cacheTimestamp', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'banners', 'categories', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // =========================================================================
+    // Private CMS Collections (Strictly Admin-Only)
+    // =========================================================================
+    match /storefront_draft/{draftId} {
+      allow get: if isValidId(draftId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(draftId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidStorefrontDraft(incoming(), draftId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(draftId) && isAdmin() && isValidStorefrontDraft(incoming(), draftId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['publishStatus', 'scheduledPublishAt', 'publishedVersion', 'lastPublishedAt', 'hiddenBaseProductIds', 'home', 'texts', 'appearance', 'contacts', 'updatedAt']);
+      allow delete: if isValidId(draftId) && isAdmin();
+    }
+
+    match /storefront_banners/{bannerId} {
+      allow get: if isValidId(bannerId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(bannerId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidStorefrontBanner(incoming(), bannerId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(bannerId) && isAdmin() && isValidStorefrontBanner(incoming(), bannerId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'desktopImage', 'mobileImage', 'buttonText', 'buttonLink', 'startDate', 'endDate', 'status', 'order', 'isPrimary', 'updatedAt']);
+      allow delete: if isValidId(bannerId) && isAdmin();
+    }
+
+    match /storefront_categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(categoryId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidStorefrontCategory(incoming(), categoryId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(categoryId) && isAdmin() && isValidStorefrontCategory(incoming(), categoryId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'imageUrl', 'order', 'active', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /storefront_media/{mediaId} {
+      allow get: if isValidId(mediaId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(mediaId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidStorefrontMedia(incoming(), mediaId) && isImmutableTimestampsOnCreate(incoming());
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    match /storefront_revisions/{revId} {
+      allow get: if isValidId(revId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(revId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidStorefrontRevision(incoming(), revId) && isImmutableTimestampsOnCreate(incoming());
+    }
+
+    // =========================================================================
+    // Private Administrative Collections (Strictly Admin-Only)
+    // =========================================================================
+    match /test/{docId} {
+      allow get: if isSignedIn();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create, update: if isValidId(userId) && isOwner(userId) &&
+                            isBootstrappedAdmin() &&
+                            incoming().keys().hasOnly(['uid', 'createdAt']) &&
+                            incoming().uid == userId &&
+                            incoming().createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId) &&
+                    isOwner(userId) &&
+                    isAdmin() &&
+                    isValidUser(incoming(), userId) &&
+                    isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(userId) &&
+                    isAdmin() &&
+                    isValidUser(incoming(), userId) &&
+                    isValidTimestampsOnUpdate();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isAdmin();
+        allow create, update: if isValidId(userId) && isValidId(docId) && isOwner(userId) && isAdmin() && isValidUserPrivate(incoming());
+      }
+    }
+
+    match /company/{companyId} {
+      allow get: if isValidId(companyId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(companyId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidCompany(incoming(), companyId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(companyId) && isAdmin() && isValidCompany(incoming(), companyId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cnpj', 'phone', 'address', 'logoUrl', 'currency', 'timezone', 'initialized', 'updatedAt']);
+      allow delete: if isValidId(companyId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(productId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidProduct(incoming(), productId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming(), productId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'barcode', 'category', 'brand', 'description', 'imageUrl', 'supplierId', 'supplierName', 'unitCost', 'salePrice', 'stockQty', 'minStock', 'unit', 'status', 'published', 'publicName', 'publicDescription', 'publicImages', 'promoPrice', 'promoBadge', 'promoBadgeColor', 'promoBadgeStyle', 'availability', 'featured', 'isNew', 'isOffer', 'isBestSeller', 'displayOrder', 'scheduledPublishAt', 'showOnHome', 'showInCategory', 'showInOffers', 'showInNewArrivals', 'showInFeatured', 'colors', 'sizes', 'brands', 'models', 'pairCount', 'priceNote', 'stockInformed', 'useBrandColorImages', 'brandColorImages', 'updatedAt']);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /kits/{kitId} {
+      allow get: if isValidId(kitId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(kitId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidKit(incoming(), kitId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(kitId) && isAdmin() && isValidKit(incoming(), kitId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'components', 'salePrice', 'promoDiscount', 'imageUrl', 'status', 'assembledQty', 'category', 'published', 'publicName', 'publicDescription', 'publicImages', 'promoPrice', 'promoBadge', 'promoBadgeColor', 'promoBadgeStyle', 'availability', 'featured', 'startDate', 'endDate', 'purchaseLink', 'displayOrder', 'updatedAt']);
+      allow delete: if isValidId(kitId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(logId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidAuditLog(incoming(), logId) && isImmutableTimestampsOnCreate(incoming());
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(settingId) && isAdmin() && incoming().ownerId == request.auth.uid && isValidSettings(incoming(), settingId) && isImmutableTimestampsOnCreate(incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidSettings(incoming(), settingId) && isImmutableOwnerOnUpdate() && isValidTimestampsOnUpdate() &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['reservePercent', 'reinvestPercent', 'workingCapitalGoal', 'reserveOptionalGoal', 'defaultMinStock', 'categories', 'paymentMethods', 'salesChannels', 'expenseCategories', 'theme', 'lastBackupAt', 'updatedAt']);
+    }
+  }
+}

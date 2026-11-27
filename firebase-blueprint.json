@@ -1,0 +1,434 @@
+{
+  "entities": {
+    "UserDoc": {
+      "title": "User",
+      "description": "Public/workspace profile for an authenticated user without PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "operator"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateDoc": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII for an authenticated user",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Store profile for A.S IMPORTS",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "cnpj": { "type": "string", "maxLength": 30 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 400000 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "initialized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "currency", "timezone", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Storefront catalog product managed through Gerenciar Vitrine",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 180 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "barcode": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 400000 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 150 },
+        "unitCost": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "stockQty": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["ativo", "inativo"] },
+        "published": { "type": "boolean" },
+        "publicName": { "type": "string", "maxLength": 180 },
+        "publicDescription": { "type": "string", "maxLength": 1000 },
+        "publicImages": { "type": "array" },
+        "promoPrice": { "type": "number" },
+        "promoBadge": { "type": "string", "maxLength": 60 },
+        "promoBadgeColor": { "type": "string", "maxLength": 30 },
+        "promoBadgeStyle": { "type": "string", "enum": ["solido", "contorno", "suave"] },
+        "availability": { "type": "string", "enum": ["disponivel", "sob_encomenda", "indisponivel"] },
+        "featured": { "type": "boolean" },
+        "isNew": { "type": "boolean" },
+        "isOffer": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "displayOrder": { "type": "number" },
+        "scheduledPublishAt": { "type": "string", "maxLength": 40 },
+        "showOnHome": { "type": "boolean" },
+        "showInCategory": { "type": "boolean" },
+        "showInOffers": { "type": "boolean" },
+        "showInNewArrivals": { "type": "boolean" },
+        "showInFeatured": { "type": "boolean" },
+        "colors": { "type": "array" },
+        "sizes": { "type": "array" },
+        "brands": { "type": "array" },
+        "models": { "type": "array" },
+        "pairCount": { "type": "number" },
+        "priceNote": { "type": "string", "maxLength": 120 },
+        "stockInformed": { "type": "boolean" },
+        "useBrandColorImages": { "type": "boolean" },
+        "brandColorImages": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "sku", "category", "brand", "unitCost", "salePrice", "stockQty", "minStock", "unit", "status", "createdAt", "updatedAt"]
+    },
+    "Kit": {
+      "title": "Kit",
+      "description": "Product kit/combo composed of storefront products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 180 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "components": { "type": "array" },
+        "salePrice": { "type": "number" },
+        "promoDiscount": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 400000 },
+        "status": { "type": "string", "enum": ["ativo", "inativo"] },
+        "assembledQty": { "type": "number" },
+        "category": { "type": "string", "maxLength": 80 },
+        "published": { "type": "boolean" },
+        "publicName": { "type": "string", "maxLength": 180 },
+        "publicDescription": { "type": "string", "maxLength": 1000 },
+        "publicImages": { "type": "array" },
+        "promoPrice": { "type": "number" },
+        "promoBadge": { "type": "string", "maxLength": 60 },
+        "promoBadgeColor": { "type": "string", "maxLength": 30 },
+        "promoBadgeStyle": { "type": "string", "enum": ["solido", "contorno", "suave"] },
+        "availability": { "type": "string", "enum": ["disponivel", "sob_encomenda", "indisponivel"] },
+        "featured": { "type": "boolean" },
+        "startDate": { "type": "string", "maxLength": 30 },
+        "endDate": { "type": "string", "maxLength": 30 },
+        "purchaseLink": { "type": "string", "maxLength": 500 },
+        "displayOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "sku", "components", "salePrice", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable history log of storefront management operations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "operationType": { "type": "string", "maxLength": 60 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 180 },
+        "quantity": { "type": "number" },
+        "amount": { "type": "number" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "operationType", "entityType", "entityId", "userId", "description", "createdAt", "updatedAt"]
+    },
+    "SettingsDoc": {
+      "title": "Settings",
+      "description": "Storefront panel theme and catalog settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "reservePercent": { "type": "number" },
+        "reinvestPercent": { "type": "number" },
+        "workingCapitalGoal": { "type": "number" },
+        "reserveOptionalGoal": { "type": "number" },
+        "defaultMinStock": { "type": "number" },
+        "categories": { "type": "array" },
+        "paymentMethods": { "type": "array" },
+        "salesChannels": { "type": "array" },
+        "expenseCategories": { "type": "array" },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "lastBackupAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "reservePercent", "reinvestPercent", "workingCapitalGoal", "defaultMinStock", "categories", "paymentMethods", "salesChannels", "expenseCategories", "theme", "createdAt", "updatedAt"]
+    },
+    "PublicCatalogItem": {
+      "title": "PublicCatalogItem",
+      "description": "Sanitized public storefront catalog entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "tipo": { "type": "string", "enum": ["produto", "kit"] },
+        "publicado": { "type": "boolean" },
+        "nomeComercial": { "type": "string", "maxLength": 180 },
+        "descricaoComercial": { "type": "string", "maxLength": 1000 },
+        "imagem": { "type": "string", "maxLength": 400000 },
+        "imagens": { "type": "array" },
+        "precoVenda": { "type": "number" },
+        "precoPromocional": { "type": "number" },
+        "etiqueta": { "type": "string", "maxLength": 60 },
+        "etiquetaCor": { "type": "string", "maxLength": 30 },
+        "etiquetaEstilo": { "type": "string", "enum": ["solido", "contorno", "suave"] },
+        "disponibilidade": { "type": "string", "enum": ["disponivel", "sob_encomenda", "indisponivel"] },
+        "categoria": { "type": "string", "maxLength": 80 },
+        "marca": { "type": "string", "maxLength": 80 },
+        "destaque": { "type": "boolean" },
+        "novidade": { "type": "boolean" },
+        "oferta": { "type": "boolean" },
+        "maisVendido": { "type": "boolean" },
+        "exibirNaHome": { "type": "boolean" },
+        "exibirNaCategoria": { "type": "boolean" },
+        "exibirEmOfertas": { "type": "boolean" },
+        "exibirEmNovidades": { "type": "boolean" },
+        "exibirEmDestaques": { "type": "boolean" },
+        "ordem": { "type": "number" },
+        "linkCompra": { "type": "string", "maxLength": 500 },
+        "componentesResumo": { "type": "array" },
+        "dataInicio": { "type": "string", "maxLength": 30 },
+        "dataFim": { "type": "string", "maxLength": 30 },
+        "agendadoPara": { "type": "string", "maxLength": 40 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "cores": { "type": "array" },
+        "tamanhos": { "type": "array" },
+        "marcas": { "type": "array" },
+        "modelos": { "type": "array" },
+        "pairCount": { "type": "number" },
+        "priceNote": { "type": "string", "maxLength": 120 },
+        "usarFotosPorMarcaCor": { "type": "boolean" },
+        "brandColorImages": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "tipo", "publicado", "nomeComercial", "precoVenda", "disponibilidade", "categoria", "destaque", "sku", "createdAt", "updatedAt"]
+    },
+    "PublicStoreInfo": {
+      "title": "PublicStoreInfo",
+      "description": "Public storefront commercial identity and contact links",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "storeName": { "type": "string", "maxLength": 150 },
+        "logoUrl": { "type": "string", "maxLength": 400000 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "whatsappDisplay": { "type": "string", "maxLength": 40 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "deliveryInfo": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "storeName", "createdAt", "updatedAt"]
+    },
+    "StorefrontDraft": {
+      "title": "StorefrontDraft",
+      "description": "Private admin CMS draft configuration for the storefront",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "publishStatus": { "type": "string", "enum": ["rascunho", "publicado", "agendado"] },
+        "scheduledPublishAt": { "type": "string", "maxLength": 40 },
+        "publishedVersion": { "type": "number" },
+        "lastPublishedAt": { "type": "string", "maxLength": 40 },
+        "hiddenBaseProductIds": { "type": "array" },
+        "home": { "type": "object" },
+        "texts": { "type": "object" },
+        "appearance": { "type": "object" },
+        "contacts": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "publishStatus", "publishedVersion", "hiddenBaseProductIds", "home", "texts", "appearance", "contacts", "createdAt", "updatedAt"]
+    },
+    "PublicStorefront": {
+      "title": "PublicStorefront",
+      "description": "Published sanitized storefront CMS configuration readable by public visitors",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "publishedVersion": { "type": "number" },
+        "cacheTimestamp": { "type": "number" },
+        "hiddenBaseProductIds": { "type": "array" },
+        "home": { "type": "object" },
+        "texts": { "type": "object" },
+        "appearance": { "type": "object" },
+        "contacts": { "type": "object" },
+        "banners": { "type": "array" },
+        "categories": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "publishedVersion", "cacheTimestamp", "hiddenBaseProductIds", "home", "texts", "appearance", "contacts", "banners", "categories", "createdAt", "updatedAt"]
+    },
+    "StorefrontBanner": {
+      "title": "StorefrontBanner",
+      "description": "CMS banner configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "desktopImage": { "type": "string", "maxLength": 400000 },
+        "mobileImage": { "type": "string", "maxLength": 400000 },
+        "buttonText": { "type": "string", "maxLength": 80 },
+        "buttonLink": { "type": "string", "maxLength": 400 },
+        "startDate": { "type": "string", "maxLength": 30 },
+        "endDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["ativo", "inativo", "agendado", "expirado"] },
+        "order": { "type": "number" },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "desktopImage", "status", "order", "createdAt", "updatedAt"]
+    },
+    "StorefrontCategory": {
+      "title": "StorefrontCategory",
+      "description": "CMS category configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 400000 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "order", "active", "createdAt", "updatedAt"]
+    },
+    "StorefrontMedia": {
+      "title": "StorefrontMedia",
+      "description": "CMS image library asset record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "url": { "type": "string", "maxLength": 500000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "folder": { "type": "string", "enum": ["geral", "produtos", "banners", "categorias", "ofertas"] },
+        "source": { "type": "string", "enum": ["storage", "inline", "url", "catalogo"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "url", "mimeType", "sizeBytes", "folder", "source", "createdAt", "updatedAt"]
+    },
+    "StorefrontRevision": {
+      "title": "StorefrontRevision",
+      "description": "Immutable CMS change and publication history entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 160 },
+        "actionType": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "publishStatus": { "type": "string", "enum": ["rascunho", "publicado", "agendado", "restaurado"] },
+        "previousSnapshotJson": { "type": "string", "maxLength": 200000 },
+        "nextSnapshotJson": { "type": "string", "maxLength": 200000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "adminUid", "adminEmail", "actionType", "summary", "publishStatus", "previousSnapshotJson", "nextSnapshotJson", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserDoc" },
+      "description": "Authenticated user document"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateDoc" },
+      "description": "Isolated PII document for user"
+    },
+    "/company/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Company profile document (Admin-only)"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront catalog products (Admin-only)"
+    },
+    "/public_catalog/{itemId}": {
+      "schema": { "$ref": "#/entities/PublicCatalogItem" },
+      "description": "Publicly visible commercial product/kit showcase entries"
+    },
+    "/public_store_info/{infoId}": {
+      "schema": { "$ref": "#/entities/PublicStoreInfo" },
+      "description": "Public storefront commercial contact & delivery info"
+    },
+    "/public_storefront/{docId}": {
+      "schema": { "$ref": "#/entities/PublicStorefront" },
+      "description": "Published storefront CMS payload (public get, admin-only write)"
+    },
+    "/storefront_draft/{draftId}": {
+      "schema": { "$ref": "#/entities/StorefrontDraft" },
+      "description": "Private CMS draft configuration (Admin-only)"
+    },
+    "/storefront_banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/StorefrontBanner" },
+      "description": "CMS banners (Admin-only)"
+    },
+    "/storefront_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/StorefrontCategory" },
+      "description": "CMS categories (Admin-only)"
+    },
+    "/storefront_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/StorefrontMedia" },
+      "description": "CMS image library records (Admin-only)"
+    },
+    "/storefront_revisions/{revId}": {
+      "schema": { "$ref": "#/entities/StorefrontRevision" },
+      "description": "Immutable CMS revision history (Admin-only)"
+    },
+    "/kits/{kitId}": {
+      "schema": { "$ref": "#/entities/Kit" },
+      "description": "Product kits and combos (Admin-only)"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit logs (Admin-only)"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SettingsDoc" },
+      "description": "Storefront panel settings (Admin-only)"
+    }
+  }
+}
